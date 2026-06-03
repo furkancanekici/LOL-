@@ -1,0 +1,6 @@
+{
+  "name": "LoL Draft Wizard",
+  "description": "League of Legends champion selection assistant giving real-time synergy and counter pick analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
