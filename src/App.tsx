@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sparkles, Swords, ShieldUser, Loader2 } from 'lucide-react';
+import { Sparkles, Swords, ShieldUser, Loader2, UserSearch, Trophy } from 'lucide-react';
 import { DraftState, ROLES, Role } from './data/champions';
 import { ChampionSelector } from './components/ChampionSelector';
 import { BanSelector } from './components/BanSelector';
@@ -9,11 +9,18 @@ interface Recommendation {
   champion: string;
   reason: string;
   playstyle: string;
+  matchupWinRate?: string;
 }
 
 interface AnalysisResult {
   recommendations: Recommendation[];
   analysis: string;
+}
+
+interface PlayerProfile {
+  summonerName: string;
+  tier: string;
+  topChampions: { name: string; winRate: string; matches: number; masteryPoints: string }[];
 }
 
 export default function App() {
@@ -23,6 +30,10 @@ export default function App() {
     bans: [],
     userRole: 'Mid'
   });
+
+  const [riotId, setRiotId] = useState('');
+  const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(null);
+  const [loadingProfile, setLoadingProfile] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AnalysisResult | null>(null);
@@ -36,6 +47,25 @@ export default function App() {
     setDraftState(prev => ({ ...prev, enemyTeam: { ...prev.enemyTeam, [role]: champ } }));
   };
 
+  const fetchProfile = async () => {
+    if (!riotId) return;
+    setLoadingProfile(true);
+    try {
+      const response = await fetch('/api/player-profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ riotId, role: draftState.userRole })
+      });
+      if (!response.ok) throw new Error('Failed to fetch profile');
+      const data = await response.json();
+      setPlayerProfile(data);
+    } catch (err: any) {
+      console.error(err);
+    } finally {
+      setLoadingProfile(false);
+    }
+  };
+
   const analyzeDraft = async () => {
     setLoading(true);
     setError(null);
@@ -45,7 +75,7 @@ export default function App() {
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify(draftState)
+        body: JSON.stringify({ ...draftState, playerProfile })
       });
       
       if (!response.ok) {
@@ -82,6 +112,48 @@ export default function App() {
         
         {/* Left Column: Draft State Input */}
         <div className="space-y-4">
+
+          {/* Summoner Profile Section */}
+          <section className="bg-[#091428] border border-[#1e2328] p-4 rounded">
+            <h2 className="text-[11px] font-bold text-[#c8aa6e] mb-3 flex items-center gap-2 uppercase tracking-widest">
+              <UserSearch size={14} />
+              Summoner Profile
+            </h2>
+            
+            <div className="flex gap-2 mb-3">
+              <input 
+                type="text" 
+                placeholder="Riot ID (e.g. Faker#KR1)" 
+                className="flex-1 bg-[#010a13] border border-[#1e2328] rounded px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-[#c8aa6e]/50 transition-colors"
+                value={riotId}
+                onChange={(e) => setRiotId(e.target.value)}
+              />
+              <button 
+                onClick={fetchProfile}
+                disabled={loadingProfile || !riotId}
+                className="px-4 py-1.5 bg-[#1e2328] hover:bg-[#2a313a] text-slate-300 text-xs font-bold rounded uppercase tracking-wider disabled:opacity-50 transition-colors border border-[#303842]"
+              >
+                {loadingProfile ? 'Loading...' : 'Load'}
+              </button>
+            </div>
+
+            {playerProfile && (
+              <div className="bg-[#010a13] border border-[#1e2328] p-3 rounded space-y-2">
+                <div className="flex justify-between items-center text-xs">
+                  <span className="font-bold text-emerald-400 flex items-center gap-1"><Trophy size={12}/> {playerProfile.tier}</span>
+                  <span className="text-slate-500">{playerProfile.summonerName}</span>
+                </div>
+                <div className="flex gap-2">
+                  {playerProfile.topChampions.map((champ, idx) => (
+                    <div key={idx} className="flex-1 bg-[#0a1428] border border-[#1e2328] rounded p-1.5 text-center">
+                      <div className="text-[10px] font-bold text-slate-300 truncate">{champ.name}</div>
+                      <div className="text-[10px] text-[#c8aa6e]">{champ.winRate} WR</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
           
           {/* User Role Selection */}
           <section className="bg-[#091428] border border-[#1e2328] p-4 rounded">
@@ -200,15 +272,19 @@ export default function App() {
                       const borderColor = idx === 0 ? 'border-emerald-500' : idx === 1 ? 'border-blue-400' : 'border-slate-500';
                       
                       return (
-                        <div key={idx} className={`group grid grid-cols-1 md:grid-cols-10 gap-2 items-center bg-white/5 p-3 rounded hover:bg-white/10 transition-colors border-l-4 ${borderColor}`}>
+                        <div key={idx} className={`group grid grid-cols-1 md:grid-cols-12 gap-2 items-center bg-white/5 p-3 rounded hover:bg-white/10 transition-colors border-l-4 ${borderColor}`}>
                           <div className="col-span-1 md:col-span-3 px-2">
                             <div className="text-sm font-bold text-white group-hover:text-[#c8aa6e] transition-colors">{rec.champion}</div>
                             <div className="text-[10px] text-slate-400">{rec.playstyle}</div>
                           </div>
-                          <div className="col-span-1 md:col-span-7 flex flex-col gap-1 text-right">
-                            <p className="text-xs text-slate-300 leading-tight text-left">
+                          <div className="col-span-1 md:col-span-6 flex flex-col gap-1 text-left">
+                            <p className="text-xs text-slate-300 leading-tight">
                               {rec.reason}
                             </p>
+                          </div>
+                          <div className="col-span-1 md:col-span-3 text-right px-2">
+                            <div className="text-[10px] text-slate-500 uppercase">Matchup WR</div>
+                            <div className="text-sm font-mono font-bold text-emerald-400">{rec.matchupWinRate || '50.0%'}</div>
                           </div>
                         </div>
                       );
